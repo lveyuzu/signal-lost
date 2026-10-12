@@ -3,7 +3,9 @@ import type { JoinResult, RoomView, Session } from "@signal-lost/shared";
 import { loadSession, saveSession, socket } from "./socket";
 import { Home } from "./screens/Home";
 import { Lobby } from "./screens/Lobby";
-import { Game } from "./screens/Game";
+import { Round } from "./screens/Round";
+import { Results } from "./screens/Results";
+import { syncClock } from "./clock";
 
 export function App() {
   const [connected, setConnected] = useState(socket.connected);
@@ -18,6 +20,7 @@ export function App() {
     }
     saveSession(res.session);
     setSession(res.session);
+    syncClock(res.room.now);
     setRoom(res.room);
     setNotice(null);
     history.replaceState(null, "", `?room=${res.session.code}`);
@@ -43,14 +46,18 @@ export function App() {
       }
     };
     const onDisconnect = () => setConnected(false);
+    const onRoom = (next: RoomView) => {
+      syncClock(next.now);
+      setRoom(next);
+    };
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
-    socket.on("room", setRoom);
+    socket.on("room", onRoom);
     if (socket.connected) onConnect();
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
-      socket.off("room", setRoom);
+      socket.off("room", onRoom);
     };
   }, [enter, exit]);
 
@@ -65,8 +72,10 @@ export function App() {
     screen = <Home connected={connected} notice={notice} onResult={enter} />;
   } else if (room.phase === "lobby") {
     screen = <Lobby room={room} me={session.playerId} onLeave={leave} />;
+  } else if (room.phase === "results") {
+    screen = <Results room={room} me={session.playerId} onLeave={leave} />;
   } else {
-    screen = <Game room={room} me={session.playerId} onLeave={leave} />;
+    screen = <Round room={room} me={session.playerId} onLeave={leave} />;
   }
 
   return (

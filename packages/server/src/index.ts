@@ -1,13 +1,6 @@
 import { createServer } from "node:http";
 import { Server } from "socket.io";
-import type {
-  ClientToServerEvents,
-  JoinResult,
-  Result,
-  RoomView,
-  ServerToClientEvents,
-  Session,
-} from "@signal-lost/shared";
+import type { ClientToServerEvents, Result, ServerToClientEvents } from "@signal-lost/shared";
 import { GameError, RoomManager } from "./rooms.js";
 
 interface SocketData {
@@ -31,18 +24,24 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, object, Socket
   cors: { origin: CLIENT_ORIGIN },
 });
 
+const playerChannel = (playerId: string) => `player:${playerId}`;
+
+/** Send every player in the room their own view (only the transmitter sees the word). */
+function broadcast(code: string): void {
+  for (const playerId of rooms.playerIds(code)) {
+    io.to(playerChannel(playerId)).emit("room", rooms.view(code, playerId));
+  }
+}
+
 const rooms = new RoomManager({
+  onRoomChanged: broadcast,
   onRoomDeleted: (code) => console.log(`room ${code} deleted`),
 });
 
-function broadcast(room: RoomView | undefined): void {
-  if (room) io.to(room.code).emit("room", room);
-}
-
 /** Turn thrown GameErrors into { ok: false } replies; anything else is a bug. */
-function attempt<T extends object>(fn: () => T): Result<T> {
+function attempt<T extends object>(fn: () => T | void): Result<T> {
   try {
-    return { ok: true, ...fn() };
+    return { ok: true, ...(fn() ?? ({} as T)) };
   } catch (err) {
     if (err instanceof GameError) return { ok: false, error: err.message };
     console.error(err);
@@ -50,60 +49,57 @@ function attempt<T extends object>(fn: () => T): Result<T> {
   }
 }
 
+function reply(ack: unknown, res: Result<object>): void {
+  if (typeof ack === "function") ack(res);
+}
+
 io.on("connection", (socket) => {
-  const seat = (joined: { session: Session; room: RoomView }) => {
-    // One seat per socket: leave any previous room first.
-    if (socket.data.code && socket.data.playerId) {
-      socket.leave(socket.data.code);
-      broadcast(rooms.leave(socket.data.code, socket.data.playerId));
-    }
-    socket.data.code = joined.session.code;
-    socket.data.playerId = joined.session.playerId;
-    socket.join(joined.session.code);
-    socket.to(joined.session.code).emit("room", joined.room);
+  const unseat = () => {
+    const { code, playerId } = socket.data;
+    if (!code || !playerId) return;
+    socket.leave(playerChannel(playerId));
+    socket.data = {};
+    rooms.leave(code, playerId);
+  };
+
+  const seat = <T extends { session: { code: string; playerId: string } }>(joined: T): T => {
+    socket.join(playerChannel(joined.session.playerId));
+    socket.data = { code: joined.session.code, playerId: joined.session.playerId };
     return joined;
   };
 
-  const reply = (ack: unknown, res: Result<object>) => {
-    if (typeof ack === "function") ack(res);
-  };
+  /** Run an action as the player seated on this socket. */
+  const asPlayer = <T extends object>(fn: (code: string, playerId: string) => T | void) =>
+    attempt<T>(() => {
+      const { code, playerId } = socket.data;
+      if (!code || !playerId) throw new GameError("You're not in a room.");
+      return fn(code, playerId);
+    });
 
   socket.on("createRoom", (payload, ack) => {
-    const res: JoinResult = attempt(() => seat(rooms.create(payload?.name)));
-    reply(ack, res);
+    unseat();
+    reply(ack, attempt(() => seat(rooms.create(payload?.name))));
   });
 
   socket.on("joinRoom", (payload, ack) => {
-    const res: JoinResult = attempt(() => seat(rooms.join(String(payload?.code ?? ""), payload?.name)));
-    reply(ack, res);
+    unseat();
+    reply(ack, attempt(() => seat(rooms.join(String(payload?.code ?? ""), payload?.name))));
   });
 
   socket.on("rejoin", (payload, ack) => {
-    const res: JoinResult = attempt(() => seat(rooms.rejoin(payload)));
-    reply(ack, res);
+    if (socket.data.playerId !== payload?.playerId) unseat();
+    reply(ack, attempt(() => seat(rooms.rejoin(payload))));
   });
 
-  socket.on("startGame", (ack) => {
-    const { code, playerId } = socket.data;
-    const res = attempt(() => {
-      if (!code || !playerId) throw new GameError("You're not in a room.");
-      broadcast(rooms.start(code, playerId));
-      return {};
-    });
-    reply(ack, res);
-  });
-
-  socket.on("leaveRoom", () => {
-    const { code, playerId } = socket.data;
-    if (!code || !playerId) return;
-    socket.leave(code);
-    socket.data = {};
-    broadcast(rooms.leave(code, playerId));
-  });
+  socket.on("startGame", (ack) => reply(ack, asPlayer((c, p) => rooms.start(c, p))));
+  socket.on("sendSignal", (signal, ack) => reply(ack, asPlayer((c, p) => rooms.sendSignal(c, p, signal))));
+  socket.on("guess", (text, ack) => reply(ack, asPlayer((c, p) => rooms.guess(c, p, text))));
+  socket.on("backToLobby", (ack) => reply(ack, asPlayer((c, p) => rooms.backToLobby(c, p))));
+  socket.on("leaveRoom", unseat);
 
   socket.on("disconnect", () => {
     const { code, playerId } = socket.data;
-    if (code && playerId) broadcast(rooms.disconnect(code, playerId));
+    if (code && playerId) rooms.disconnect(code, playerId);
   });
 });
 

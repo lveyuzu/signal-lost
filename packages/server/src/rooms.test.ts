@@ -1,23 +1,26 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { GameError, RoomManager } from "./rooms.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RoomManager, type RoomManagerOptions } from "./rooms.js";
 
-function roomWith(names: string[]) {
-  const rooms = new RoomManager();
+function roomWith(names: string[], options: RoomManagerOptions = {}) {
+  const rooms = new RoomManager(options);
   const [first, ...rest] = names;
   const host = rooms.create(first!);
-  const others = rest.map((n) => rooms.join(host.session.code, n));
-  return { rooms, host, others, code: host.session.code };
+  const code = host.session.code;
+  const others = rest.map((n) => rooms.join(code, n));
+  const ids = [host, ...others].map((j) => j.session.playerId);
+  return { rooms, host, others, code, ids };
 }
 
+beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-describe("RoomManager", () => {
+describe("seats and lobby", () => {
   it("creates a room with a readable 4-letter code and the creator as host", () => {
     const { host } = roomWith(["Ada"]);
     expect(host.session.code).toMatch(/^[A-HJ-NP-Z]{4}$/);
     expect(host.room.hostId).toBe(host.session.playerId);
     expect(host.room.players).toEqual([
-      { id: host.session.playerId, name: "Ada", isHost: true, connected: true },
+      { id: host.session.playerId, name: "Ada", isHost: true, connected: true, score: 0 },
     ]);
   });
 
@@ -32,7 +35,7 @@ describe("RoomManager", () => {
     const { rooms, code } = roomWith(["A", "B", "C", "D", "E", "F", "G", "H"]);
     expect(() => rooms.join(code, "I")).toThrow(/full/);
     expect(() => rooms.join("ZZZZ", "Ada")).toThrow(/No room/);
-    expect(() => rooms.create("   ")).toThrow(GameError);
+    expect(() => rooms.create("   ")).toThrow(/Pick a name/);
     expect(() => rooms.create("x".repeat(17))).toThrow(/at most 16/);
   });
 
@@ -44,24 +47,24 @@ describe("RoomManager", () => {
     rooms.disconnect(code, others[0]!.session.playerId);
     expect(() => rooms.start(code, host.session.playerId)).toThrow(/at least 3/);
     rooms.rejoin(others[0]!.session);
-    expect(rooms.start(code, host.session.playerId).phase).toBe("playing");
+    rooms.start(code, host.session.playerId);
+    expect(rooms.view(code, null).phase).toBe("round");
     expect(() => rooms.join(code, "Late")).toThrow(/already started/);
   });
 
   it("passes host on when the host leaves or disconnects", () => {
-    const { rooms, host, others, code } = roomWith(["Ada", "Bob", "Cy"]);
-    const afterDrop = rooms.disconnect(code, host.session.playerId)!;
-    expect(afterDrop.hostId).toBe(others[0]!.session.playerId);
-    const afterLeave = rooms.leave(code, others[0]!.session.playerId)!;
-    expect(afterLeave.hostId).toBe(others[1]!.session.playerId);
+    const { rooms, code, ids } = roomWith(["Ada", "Bob", "Cy"]);
+    rooms.disconnect(code, ids[0]!);
+    expect(rooms.view(code, null).hostId).toBe(ids[1]);
+    rooms.leave(code, ids[1]!);
+    expect(rooms.view(code, null).hostId).toBe(ids[2]);
   });
 
   it("gives host to the first player back if everyone dropped", () => {
-    const { rooms, host, others, code } = roomWith(["Ada", "Bob"]);
-    rooms.disconnect(code, others[0]!.session.playerId);
-    rooms.disconnect(code, host.session.playerId);
-    const back = rooms.rejoin(others[0]!.session);
-    expect(back.room.hostId).toBe(others[0]!.session.playerId);
+    const { rooms, others, code, ids } = roomWith(["Ada", "Bob"]);
+    rooms.disconnect(code, ids[1]!);
+    rooms.disconnect(code, ids[0]!);
+    expect(rooms.rejoin(others[0]!.session).room.hostId).toBe(ids[1]);
   });
 
   it("rejects a rejoin with the wrong token", () => {
@@ -70,25 +73,123 @@ describe("RoomManager", () => {
   });
 
   it("deletes a room when the last player leaves", () => {
-    const { rooms, host, code } = roomWith(["Ada"]);
-    expect(rooms.leave(code, host.session.playerId)).toBeUndefined();
+    const { rooms, code, ids } = roomWith(["Ada"]);
+    rooms.leave(code, ids[0]!);
     expect(rooms.roomCount).toBe(0);
   });
 
   it("deletes a room nobody is connected to after the grace period, unless someone returns", () => {
-    vi.useFakeTimers();
     const deleted: string[] = [];
     const rooms = new RoomManager({ emptyRoomTtlMs: 1000, onRoomDeleted: (c) => deleted.push(c) });
     const a = rooms.create("Ada");
     const b = rooms.create("Bob");
-
     rooms.disconnect(a.session.code, a.session.playerId);
     rooms.disconnect(b.session.code, b.session.playerId);
     vi.advanceTimersByTime(500);
     rooms.rejoin(b.session);
     vi.advanceTimersByTime(600);
-
     expect(deleted).toEqual([a.session.code]);
     expect(rooms.roomCount).toBe(1);
+  });
+});
+
+describe("rounds", () => {
+  const words = [{ word: "penguin", category: "Animal" }];
+  const opts = { roundMs: 90_000, revealMs: 8_000, words };
+
+  function started(names = ["Ada", "Bob", "Cy"]) {
+    const r = roomWith(names, opts);
+    r.rooms.start(r.code, r.ids[0]!);
+    return r;
+  }
+
+  it("shows the word only to the transmitter until the reveal", () => {
+    const { rooms, code, ids } = started();
+    const tx = rooms.view(code, ids[0]!).round!;
+    expect(tx.transmitterId).toBe(ids[0]);
+    expect(tx.word).toBe("penguin");
+    expect(tx.category).toBe("Animal");
+    expect(rooms.view(code, ids[1]!).round!.word).toBeUndefined();
+    expect(rooms.view(code, null).round!.word).toBeUndefined();
+  });
+
+  it("lets only the transmitter send signals, up to the limit", () => {
+    const { rooms, code, ids } = started();
+    expect(() => rooms.sendSignal(code, ids[1]!, { kind: "emoji", emoji: "🐟" })).toThrow(/Only the transmitter/);
+    for (let i = 0; i < 5; i++) rooms.sendSignal(code, ids[0]!, { kind: "number", value: i });
+    expect(() => rooms.sendSignal(code, ids[0]!, { kind: "number", value: 9 })).toThrow(/out of signals/);
+    expect(rooms.view(code, ids[1]!).round!.signalsLeft).toBe(0);
+  });
+
+  it("scores guesses, hides correct answers from others, and ends early when everyone solves it", () => {
+    const { rooms, code, ids } = started();
+    expect(rooms.guess(code, ids[1]!, "seal")).toEqual({ correct: false });
+    vi.advanceTimersByTime(500);
+    expect(rooms.guess(code, ids[1]!, "Penguins")).toEqual({ correct: true });
+
+    const mid = rooms.view(code, ids[2]!).round!;
+    expect(mid.guesses).toEqual([
+      { playerId: ids[1], correct: false, text: "seal" },
+      { playerId: ids[1], correct: true, text: undefined },
+    ]);
+    expect(() => rooms.guess(code, ids[1]!, "penguin")).toThrow(/already got it/);
+    expect(() => rooms.guess(code, ids[0]!, "penguin")).toThrow(/know the word/);
+
+    rooms.guess(code, ids[2]!, "penguin");
+    const view = rooms.view(code, ids[2]!);
+    expect(view.phase).toBe("reveal");
+    expect(view.round!.word).toBe("penguin");
+    expect(view.round!.guesses[1]!.text).toBe("Penguins");
+    expect(view.round!.points).toEqual({ [ids[1]!]: 3, [ids[0]!]: 2, [ids[2]!]: 2 });
+    expect(view.players.map((p) => p.score)).toEqual([2, 3, 2]);
+  });
+
+  it("throttles rapid guesses", () => {
+    const { rooms, code, ids } = started();
+    rooms.guess(code, ids[1]!, "a");
+    expect(() => rooms.guess(code, ids[1]!, "b")).toThrow(/Slow down/);
+  });
+
+  it("runs every player's turn on timers, then shows results and can go back to the lobby", () => {
+    const changes: string[] = [];
+    const r = roomWith(["Ada", "Bob", "Cy"], { ...opts, onRoomChanged: (c) => changes.push(c) });
+    const { rooms, code, ids } = r;
+    rooms.start(code, ids[0]!);
+
+    const transmitters: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const v = rooms.view(code, null);
+      expect(v.phase).toBe("round");
+      expect(v.round!.number).toBe(i + 1);
+      transmitters.push(v.round!.transmitterId);
+      vi.advanceTimersByTime(90_000);
+      expect(rooms.view(code, null).phase).toBe("reveal");
+      vi.advanceTimersByTime(8_000);
+    }
+    expect(transmitters).toEqual(ids);
+    expect(rooms.view(code, null).phase).toBe("results");
+    expect(changes.length).toBeGreaterThan(6);
+
+    expect(() => rooms.backToLobby(code, ids[1]!)).toThrow(/Only the host/);
+    rooms.backToLobby(code, ids[0]!);
+    const lobby = rooms.view(code, null);
+    expect(lobby.phase).toBe("lobby");
+    expect(lobby.players.every((p) => p.score === 0)).toBe(true);
+  });
+
+  it("ends the round if the transmitter leaves, and skips players who left before their turn", () => {
+    const { rooms, code, ids } = started(["Ada", "Bob", "Cy", "Di"]);
+    rooms.leave(code, ids[1]!); // Bob leaves before his turn.
+    rooms.leave(code, ids[0]!); // Ada, transmitting, walks out.
+    expect(rooms.view(code, null).phase).toBe("reveal");
+    vi.advanceTimersByTime(8_000);
+    expect(rooms.view(code, null).round!.transmitterId).toBe(ids[2]);
+  });
+
+  it("goes to results when fewer than two players remain", () => {
+    const { rooms, code, ids } = started();
+    rooms.leave(code, ids[1]!);
+    rooms.leave(code, ids[2]!);
+    expect(rooms.view(code, null).phase).toBe("results");
   });
 });
