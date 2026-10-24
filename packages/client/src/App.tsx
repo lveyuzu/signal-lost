@@ -6,6 +6,7 @@ import { Lobby } from "./screens/Lobby";
 import { Round } from "./screens/Round";
 import { Results } from "./screens/Results";
 import { syncClock } from "./clock";
+import { Backdrop } from "./components/Backdrop";
 
 export function App() {
   const [connected, setConnected] = useState(socket.connected);
@@ -79,6 +80,8 @@ export function App() {
   }
 
   return (
+    <>
+    <Backdrop />
     <main className="app">
       <header className="brand">
         <span className="brand-mark" aria-hidden>📡</span>
@@ -89,5 +92,6 @@ export function App() {
       </header>
       {screen}
     </main>
+    </>
   );
 }
