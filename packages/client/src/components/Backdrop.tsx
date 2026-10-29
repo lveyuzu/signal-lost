@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { SkyLife } from "./skyLife";
 
 interface SheetMeta {
   frameWidth: number;
@@ -32,15 +33,19 @@ export function Backdrop() {
       ctx.imageSmoothingEnabled = false;
 
       const start = performance.now();
+      const sky = new SkyLife(meta.frameWidth, start);
       let lastFrame = -1;
 
       const draw = (now: number) => {
         const frame = Math.floor((now - start) / meta.delayMs) % meta.frames;
-        if (frame !== lastFrame) {
+        sky.update(now);
+        // Redraw on each new loop frame, and every animation frame while birds or a star are moving.
+        if (frame !== lastFrame || sky.active) {
           lastFrame = frame;
           const sx = (frame % meta.cols) * meta.frameWidth;
           const sy = Math.floor(frame / meta.cols) * meta.frameHeight;
           ctx.drawImage(sheet, sx, sy, meta.frameWidth, meta.frameHeight, 0, 0, meta.frameWidth, meta.frameHeight);
+          sky.draw(ctx, now);
         }
         raf = requestAnimationFrame(draw);
       };
