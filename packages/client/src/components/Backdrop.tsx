@@ -32,6 +32,12 @@ export function Backdrop() {
       canvas.height = meta.frameHeight;
       ctx.imageSmoothingEnabled = false;
 
+      // People who ask for less motion get a still frame.
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        ctx.drawImage(sheet, 0, 0, meta.frameWidth, meta.frameHeight, 0, 0, meta.frameWidth, meta.frameHeight);
+        return;
+      }
+
       const start = performance.now();
       const sky = new SkyLife(meta.frameWidth, start);
       let lastFrame = -1;
