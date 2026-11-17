@@ -81,17 +81,17 @@ export function App() {
 
   return (
     <>
-    <Backdrop />
-    <main className="app">
-      <header className="brand">
-        <span className="brand-mark" aria-hidden>📡</span>
-        <h1>Signal Lost</h1>
-        <span className={`status ${connected ? "on" : "off"}`}>
-          {connected ? "connected" : "reconnecting…"}
-        </span>
-      </header>
-      {screen}
-    </main>
+      <Backdrop />
+      <main className="app">
+        <header className="brand">
+          <span className="brand-mark" aria-hidden>📡</span>
+          <h1>Signal Lost</h1>
+          <span className={`status ${connected ? "on" : "off"}`}>
+            {connected ? "connected" : "reconnecting…"}
+          </span>
+        </header>
+        {screen}
+      </main>
     </>
   );
 }
