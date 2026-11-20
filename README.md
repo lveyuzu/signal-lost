@@ -4,7 +4,7 @@ A browser party game for 3–8 players. One player gets a secret word and has to
 
 > 🚧 Work in progress: the core game is playable; the jammer role is next.
 
-<!-- TODO: add a GIF of a round here once gameplay lands -->
+![Signal Lost: the home screen over the pixel-art dusk scene](docs/screenshot.png)
 
 ## How to play
 
