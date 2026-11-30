@@ -32,6 +32,7 @@ A browser party game for 3–8 players. One player gets a secret word and has to
 | Client | React, Vite, TypeScript |
 | Server | Node.js, Socket.IO, TypeScript |
 | Shared | One package of event and state types used by both sides |
+| Art | Pixel art generated in code (codixel), played on a canvas |
 | Tooling | npm workspaces, Vitest, GitHub Actions |
 
 ```
@@ -39,6 +40,18 @@ packages/
   shared/   types and constants for socket messages
   server/   Socket.IO server and room logic (RoomManager)
   client/   React app
+```
+
+## Pixel art
+
+The background is drawn entirely in code, not painted by hand: [`art/background.cjs`](art/background.cjs) builds the sky, clouds, mountains, lake reflections, radio tower and cabin as a seamless 48-frame loop using the [codixel](https://github.com/mankidev/codixel) pixel-art library. The client plays it from a sprite sheet on a pixelated canvas, with birds and shooting stars added on their own random schedule.
+
+![The dusk scene](docs/background.png)
+
+To regenerate the sprite sheet after changing the scene (needs the codixel library; set `CODIXEL` to its `core/pixel.js` if it isn't in the default place):
+
+```bash
+node art/export.cjs
 ```
 
 ## Run it locally
@@ -66,4 +79,7 @@ Open http://localhost:5173. To play alone, open a few tabs: each tab is a separa
 - [x] Scoring, reveal and results screens
 - [ ] The jammer: hidden role, end-of-game vote
 - [ ] Deploy (client on Vercel, server on Fly.io) and a live demo link
+- [x] Animated pixel-art background
+- [ ] Pixel title art, UI frames and icons
+- [ ] Player avatars
 - [ ] Sound, animations, mobile polish
