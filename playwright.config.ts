@@ -22,7 +22,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: "npm run start -w @signal-lost/server",
+      command: "npx tsx packages/server/src/index.ts",
       url: `http://localhost:${SERVER_PORT}/health`,
       env: { PORT: String(SERVER_PORT), REVEAL_MS: "1500", VOTE_MS: "20000", CLIENT_ORIGIN: `http://localhost:${CLIENT_PORT}` },
       reuseExistingServer: false,
