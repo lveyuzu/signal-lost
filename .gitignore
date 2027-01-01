@@ -6,3 +6,4 @@ dist/
 art/preview/
 test-results/
 playwright-report/
+coverage/
