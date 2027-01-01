@@ -416,7 +416,8 @@ button.link:hover:not(:disabled) { background: none; color: var(--text); }
 .jammed-note { text-align: center; color: var(--warn); font-weight: 600; margin: 0 0 16px; }
 
 /* ---- Vote ---- */
-.vote-title { font-size: 1.4rem !important; text-transform: none !important; }
+.vote-title { font-size: 1.4rem !important; }
+.secret .word.headline, .secret .word.vote-title { text-transform: none; }
 .vote-list { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
 .vote-list button {
   width: 100%;
