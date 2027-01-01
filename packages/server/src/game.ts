@@ -1,62 +1,12 @@
 // Pure game rules: no sockets, no timers. Easy to test.
-import {
-  COLOR_PALETTE,
-  EMOJI_PALETTE,
-  GUESSER_POINTS,
-  MAX_LINE_POINTS,
-  MAX_SIGNAL_NUMBER,
-  type Signal,
-} from "@signal-lost/shared";
+import { GUESSER_POINTS, SignalSchema, type Signal } from "@signal-lost/shared";
 import { GameError } from "./errors.js";
 
-/** Check an untrusted signal from a client and return a clean copy. */
+/** Check an untrusted signal from a client and return a clean copy (extra fields dropped, points rounded). */
 export function parseSignal(raw: unknown): Signal {
-  if (typeof raw !== "object" || raw === null) throw new GameError("That's not a signal.");
-  const s = raw as Record<string, unknown>;
-
-  switch (s.kind) {
-    case "emoji":
-      if (!(EMOJI_PALETTE as readonly unknown[]).includes(s.emoji)) {
-        throw new GameError("Pick an emoji from the palette.");
-      }
-      return { kind: "emoji", emoji: s.emoji as string };
-
-    case "color":
-      if (!(COLOR_PALETTE as readonly unknown[]).includes(s.color)) {
-        throw new GameError("Pick a color from the palette.");
-      }
-      return { kind: "color", color: s.color as string };
-
-    case "number":
-      if (!Number.isInteger(s.value) || (s.value as number) < 0 || (s.value as number) > MAX_SIGNAL_NUMBER) {
-        throw new GameError(`Numbers must be whole, from 0 to ${MAX_SIGNAL_NUMBER}.`);
-      }
-      return { kind: "number", value: s.value as number };
-
-    case "line": {
-      const pts = s.points;
-      if (!Array.isArray(pts) || pts.length < 2 || pts.length > MAX_LINE_POINTS) {
-        throw new GameError("Draw a line first.");
-      }
-      const points = pts.map((p): [number, number] => {
-        const [x, y] = Array.isArray(p) && p.length === 2 ? p : [];
-        if (!inUnitRange(x) || !inUnitRange(y)) throw new GameError("That drawing is broken.");
-        return [round3(x), round3(y)];
-      });
-      return { kind: "line", points };
-    }
-
-    default:
-      throw new GameError("Unknown kind of signal.");
-  }
-}
-
-function inUnitRange(n: unknown): n is number {
-  return typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1;
-}
-
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
+  const res = SignalSchema.safeParse(raw);
+  if (!res.success) throw new GameError(res.error.issues[0]?.message ?? "That's not a signal.");
+  return res.data;
 }
 
 /** Lowercase, drop accents, spaces and punctuation: "Ice-Cream!" -> "icecream". */

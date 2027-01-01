@@ -1,6 +1,16 @@
 import { createServer } from "node:http";
 import { Server } from "socket.io";
-import type { ClientToServerEvents, Result, ServerToClientEvents } from "@signal-lost/shared";
+import {
+  CreateRoomSchema,
+  GuessSchema,
+  JoinRoomSchema,
+  PlayerIdSchema,
+  SessionSchema,
+  type ClientToServerEvents,
+  type Result,
+  type ServerToClientEvents,
+} from "@signal-lost/shared";
+import type { z } from "zod";
 import { GameError, RoomManager } from "./rooms.js";
 
 interface SocketData {
@@ -49,6 +59,13 @@ function attempt<T extends object>(fn: () => T | void): Result<T> {
   }
 }
 
+/** Reject payloads with the wrong shape before they reach the game logic. */
+function check<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+  const res = schema.safeParse(value);
+  if (!res.success) throw new GameError("That request didn't look right.");
+  return res.data;
+}
+
 function reply(ack: unknown, res: Result<object>): void {
   if (typeof ack === "function") ack(res);
 }
@@ -78,24 +95,30 @@ io.on("connection", (socket) => {
 
   socket.on("createRoom", (payload, ack) => {
     unseat();
-    reply(ack, attempt(() => seat(rooms.create(payload?.name))));
+    reply(ack, attempt(() => seat(rooms.create(check(CreateRoomSchema, payload).name))));
   });
 
   socket.on("joinRoom", (payload, ack) => {
     unseat();
-    reply(ack, attempt(() => seat(rooms.join(String(payload?.code ?? ""), payload?.name))));
+    reply(
+      ack,
+      attempt(() => {
+        const { code, name } = check(JoinRoomSchema, payload);
+        return seat(rooms.join(code, name));
+      }),
+    );
   });
 
   socket.on("rejoin", (payload, ack) => {
     if (socket.data.playerId !== payload?.playerId) unseat();
-    reply(ack, attempt(() => seat(rooms.rejoin(payload))));
+    reply(ack, attempt(() => seat(rooms.rejoin(check(SessionSchema, payload)))));
   });
 
   socket.on("startGame", (ack) => reply(ack, asPlayer((c, p) => rooms.start(c, p))));
   socket.on("sendSignal", (signal, ack) => reply(ack, asPlayer((c, p) => rooms.sendSignal(c, p, signal))));
   socket.on("jam", (signal, ack) => reply(ack, asPlayer((c, p) => rooms.jam(c, p, signal))));
-  socket.on("vote", (target, ack) => reply(ack, asPlayer((c, p) => rooms.vote(c, p, target))));
-  socket.on("guess", (text, ack) => reply(ack, asPlayer((c, p) => rooms.guess(c, p, text))));
+  socket.on("vote", (target, ack) => reply(ack, asPlayer((c, p) => rooms.vote(c, p, check(PlayerIdSchema, target)))));
+  socket.on("guess", (text, ack) => reply(ack, asPlayer((c, p) => rooms.guess(c, p, check(GuessSchema, text)))));
   socket.on("backToLobby", (ack) => reply(ack, asPlayer((c, p) => rooms.backToLobby(c, p))));
   socket.on("leaveRoom", unseat);
 
