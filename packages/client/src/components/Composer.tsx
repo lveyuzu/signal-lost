@@ -12,8 +12,14 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "line", label: "Draw" },
 ];
 
-/** The transmitter's controls: pick one signal, then send it. */
-export function Composer({ signalsLeft }: { signalsLeft: number }) {
+interface Props {
+  signalsLeft: number;
+  /** "jam" sends the jammer's one fake signal instead of a real one. */
+  mode?: "transmit" | "jam";
+}
+
+/** Controls for picking one signal and sending it, as the transmitter or the jammer. */
+export function Composer({ signalsLeft, mode = "transmit" }: Props) {
   const [tab, setTab] = useState<Tab>("emoji");
   const [draft, setDraft] = useState<Signal | null>(null);
   const [numberText, setNumberText] = useState("");
@@ -28,7 +34,7 @@ export function Composer({ signalsLeft }: { signalsLeft: number }) {
 
   const send = () => {
     if (!draft) return;
-    socket.emit("sendSignal", draft, (res) => {
+    socket.emit(mode === "jam" ? "jam" : "sendSignal", draft, (res) => {
       if (!res.ok) return setError(res.error);
       setError(null);
       setDraft(null);
@@ -42,7 +48,7 @@ export function Composer({ signalsLeft }: { signalsLeft: number }) {
   }
 
   return (
-    <div className="composer">
+    <div className={`composer ${mode}`}>
       <div className="tabs" role="tablist">
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => switchTab(t.id)}>
@@ -102,7 +108,7 @@ export function Composer({ signalsLeft }: { signalsLeft: number }) {
       <div className="send-row">
         <div className="preview">{draft ? <SignalTile signal={draft} /> : <div className="signal md empty" />}</div>
         <button className="primary grow" disabled={!draft} onClick={send}>
-          Send signal ({signalsLeft} left)
+          {mode === "jam" ? "Send fake signal" : `Send signal (${signalsLeft} left)`}
         </button>
       </div>
       {error && <p className="notice">{error}</p>}

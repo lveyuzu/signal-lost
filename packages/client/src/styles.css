@@ -387,3 +387,30 @@ button.link:hover:not(:disabled) { background: none; color: var(--text); }
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---- Jammer ---- */
+.jammer-banner {
+  margin: -6px 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: #ffd9d9;
+  background: #ff8d8d1c;
+  border: 1px dashed #ff8d8d66;
+}
+.jam-panel {
+  margin-bottom: 16px;
+  border-radius: 10px;
+  border: 1px dashed #ff8d8d66;
+  padding: 0 12px;
+}
+.jam-panel summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-weight: 700;
+  color: var(--warn);
+}
+.jam-panel[open] summary { margin-bottom: 4px; }
+.composer.jam .send-row button.primary { background: var(--warn); color: #2a0d14; }
+.jammed-note { text-align: center; color: var(--warn); font-weight: 600; margin: 0 0 16px; }

@@ -17,6 +17,7 @@ export function Round({ room, me, onLeave }: Props) {
   const names = new Map(room.players.map((p) => [p.id, p.name]));
   const nameOf = (id: string) => names.get(id) ?? "Someone";
   const isTransmitter = round.transmitterId === me;
+  const isJammer = room.role === "jammer";
   const revealing = room.phase === "reveal";
 
   return (
@@ -28,6 +29,7 @@ export function Round({ room, me, onLeave }: Props) {
         <span className="category">{round.category}</span>
       </div>
       <Timer endsAt={round.endsAt} totalMs={revealing ? REVEAL_MS : ROUND_MS} />
+      {isJammer && <JammerBanner transmitting={isTransmitter} />}
 
       {revealing ? (
         <Reveal round={round} nameOf={nameOf} />
@@ -57,6 +59,7 @@ export function Round({ room, me, onLeave }: Props) {
       </div>
 
       {!revealing && (isTransmitter ? <Composer signalsLeft={round.signalsLeft} /> : <GuessBox round={round} me={me} />)}
+      {!revealing && isJammer && !isTransmitter && <JamPanel canJam={!!round.canJam} />}
 
       <GuessFeed round={round} nameOf={nameOf} me={me} />
 
@@ -147,5 +150,26 @@ function Reveal({ round, nameOf }: { round: RoundView; nameOf: (id: string) => s
           : `Solved by ${solvers.join(", ")}`}
       </span>
     </div>
+  );
+}
+
+function JammerBanner({ transmitting }: { transmitting: boolean }) {
+  return (
+    <div className="jammer-banner">
+      <strong>🤫 You're the secret jammer.</strong>{" "}
+      {transmitting
+        ? "Transmit honestly this round: you still score for every solve."
+        : "Slip one fake signal into this round. Don't get caught in the final vote."}
+    </div>
+  );
+}
+
+function JamPanel({ canJam }: { canJam: boolean }) {
+  if (!canJam) return <p className="jammed-note">⚡ Jammed! Keep a straight face…</p>;
+  return (
+    <details className="jam-panel">
+      <summary>⚡ Jam this round</summary>
+      <Composer signalsLeft={1} mode="jam" />
+    </details>
   );
 }
