@@ -30,8 +30,6 @@ body { margin: 0; }
   gap: 10px;
   margin-bottom: 20px;
 }
-.brand h1 { font-size: 1.6rem; margin: 0; letter-spacing: 0.02em; text-shadow: 0 2px 0 #1e1130; }
-.brand-mark { font-size: 1.6rem; }
 .status {
   margin-left: auto;
   font-size: 0.75rem;
@@ -345,4 +343,32 @@ button.link:hover:not(:disabled) { background: none; color: var(--text); }
   image-rendering: pixelated;
   z-index: -1;
   background: #241a45;
+}
+
+/* ---- Pixel title ---- */
+.title-art {
+  width: var(--w);
+  max-width: 100%;
+  aspect-ratio: var(--ar);
+  height: auto;
+  margin: 0;
+  background-repeat: no-repeat;
+  background-size: calc(var(--frames) * 100%) 100%;
+  image-rendering: pixelated;
+  animation: title-play var(--duration) steps(var(--frames), jump-none) infinite;
+}
+@keyframes title-play {
+  from { background-position: 0 0; }
+  to { background-position: 100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .title-art { animation: none; }
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

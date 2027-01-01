@@ -7,6 +7,7 @@ import { Round } from "./screens/Round";
 import { Results } from "./screens/Results";
 import { syncClock } from "./clock";
 import { Backdrop } from "./components/Backdrop";
+import { TitleArt } from "./components/TitleArt";
 
 export function App() {
   const [connected, setConnected] = useState(socket.connected);
@@ -84,8 +85,7 @@ export function App() {
       <Backdrop />
       <main className="app">
         <header className="brand">
-          <span className="brand-mark" aria-hidden>📡</span>
-          <h1>Signal Lost</h1>
+          <TitleArt />
           <span className={`status ${connected ? "on" : "off"}`}>
             {connected ? "connected" : "reconnecting…"}
           </span>
