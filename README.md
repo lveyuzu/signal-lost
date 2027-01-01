@@ -1,5 +1,7 @@
 # 📡 Signal Lost
 
+[![CI](https://github.com/lveyuzu/signal-lost/actions/workflows/ci.yml/badge.svg)](https://github.com/lveyuzu/signal-lost/actions/workflows/ci.yml)
+
 A browser party game for 3–8 players. One player gets a secret word and has to get the team to guess it using only **signals**: an emoji, a color, a drawn line or a single number. But one player might secretly be the **jammer**, sending signals that lead everyone astray.
 
 ![Signal Lost: the home screen over the pixel-art dusk scene](docs/screenshot.png)
@@ -29,20 +31,27 @@ A browser party game for 3–8 players. One player gets a secret word and has to
 
 ## Tech
 
-| Part    | Stack                                                     |
-| ------- | --------------------------------------------------------- |
-| Client  | React, Vite, TypeScript                                   |
-| Server  | Node.js, Socket.IO, TypeScript                            |
-| Shared  | One package of event and state types used by both sides   |
-| Art     | Pixel art generated in code (codixel), played on a canvas |
-| Tooling | npm workspaces, Vitest, GitHub Actions                    |
+| Part       | Stack                                                                                 |
+| ---------- | ------------------------------------------------------------------------------------- |
+| Client     | React, Vite, TypeScript                                                               |
+| Server     | Node.js, Socket.IO, TypeScript, bundled with esbuild, pino logging                    |
+| Protocol   | Shared zod schemas: every client message is validated, and the types derive from them |
+| Testing    | Vitest, fast-check (property-based and model-based fuzzing), Playwright               |
+| Art        | Pixel art generated in code (codixel), played on a canvas                             |
+| Operations | Multi-stage Dockerfile, health checks, graceful shutdown, rate limiting               |
+| Tooling    | npm workspaces, ESLint, Prettier, GitHub Actions                                      |
 
 ```
 packages/
-  shared/   types and constants for socket messages
-  server/   Socket.IO server and room logic (RoomManager)
+  shared/   constants, zod schemas and types for every socket message
+  server/   game rules (rooms.ts), socket layer (app.ts), entry point (index.ts)
   client/   React app
+e2e/        Playwright tests: real browsers playing whole games
+art/        code that generates the pixel art
 ```
+
+How it all fits together, including the per-player views that keep the word and the jammer secret, the
+game's state machine and the testing strategy, is in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
 ## Pixel art
 
@@ -67,12 +76,24 @@ npm run dev
 
 Open http://localhost:5173. To play alone, open a few tabs: each tab is a separate player.
 
-| Command             | What it does                                              |
-| ------------------- | --------------------------------------------------------- |
-| `npm run dev`       | Server (port 3001) and client (port 5173) with hot reload |
-| `npm test`          | Unit tests                                                |
-| `npm run typecheck` | Type-check every package                                  |
-| `npm run build`     | Production build of the client                            |
+| Command                                   | What it does                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------- |
+| `npm run dev`                             | Server (port 3001) and client (port 5173) with hot reload         |
+| `npm test`                                | Unit, integration and fuzz tests                                  |
+| `npm run coverage -w @signal-lost/server` | The same, with a coverage report (fails below 90%)                |
+| `npm run test:e2e`                        | Playwright: four browsers play a whole game against a real server |
+| `npm run lint` / `npm run format:check`   | ESLint and Prettier                                               |
+| `npm run typecheck`                       | Type-check every package and the e2e tests                        |
+| `npm run build` then `npm start`          | Production build, served by one process on port 3001              |
+
+### Run with Docker
+
+```bash
+docker build -t signal-lost .
+docker run -p 8080:8080 signal-lost
+```
+
+Then open http://localhost:8080.
 
 ## Roadmap
 
@@ -80,7 +101,8 @@ Open http://localhost:5173. To play alone, open a few tabs: each tab is a separa
 - [x] Rounds: secret word, signal picker, guessing, timer
 - [x] Scoring, reveal and results screens
 - [x] The jammer: hidden role, fake signals, end-of-game vote
-- [ ] Deploy (client on Vercel, server on Fly.io) and a live demo link
+- [x] Production build, Docker image, CI with e2e tests and coverage
+- [ ] Deploy a live demo
 - [x] Animated pixel-art background
 - [x] Animated pixel title
 - [ ] Pixel UI frames and icons
