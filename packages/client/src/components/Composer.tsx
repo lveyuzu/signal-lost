@@ -51,7 +51,13 @@ export function Composer({ signalsLeft, mode = "transmit" }: Props) {
     <div className={`composer ${mode}`}>
       <div className="tabs" role="tablist">
         {TABS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => switchTab(t.id)}>
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={tab === t.id}
+            className={tab === t.id ? "active" : ""}
+            onClick={() => switchTab(t.id)}
+          >
             {t.label}
           </button>
         ))}

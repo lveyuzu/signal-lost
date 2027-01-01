@@ -40,7 +40,10 @@ export function Lobby({ room, me, onLeave }: Props) {
       </div>
 
       <h2>
-        Players <span className="muted">{room.players.length}/{MAX_PLAYERS}</span>
+        Players{" "}
+        <span className="muted">
+          {room.players.length}/{MAX_PLAYERS}
+        </span>
       </h2>
       <ul className="players">
         {room.players.map((p) => (
@@ -66,8 +69,8 @@ export function Lobby({ room, me, onLeave }: Props) {
             One of you is secretly the <strong>jammer</strong>, who can slip one fake signal into each round.
           </li>
           <li>
-            After the last round, vote on who the jammer was: catch them for {CATCH_POINTS} points each, or they
-            get away with {ESCAPE_POINTS}.
+            After the last round, vote on who the jammer was: catch them for {CATCH_POINTS} points each, or they get
+            away with {ESCAPE_POINTS}.
           </li>
         </ol>
       </details>

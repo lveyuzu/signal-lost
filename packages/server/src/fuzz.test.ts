@@ -81,7 +81,11 @@ const action: fc.Arbitrary<Action> = fc.oneof(
   { weight: 3, arbitrary: fc.record({ type: fc.constant("jam" as const), who, raw: signal }) },
   {
     weight: 6,
-    arbitrary: fc.record({ type: fc.constant("guess" as const), who, text: fc.oneof(fc.constant("penguin"), fc.string()) }),
+    arbitrary: fc.record({
+      type: fc.constant("guess" as const),
+      who,
+      text: fc.oneof(fc.constant("penguin"), fc.string()),
+    }),
   },
   { weight: 5, arbitrary: fc.record({ type: fc.constant("vote" as const), who, target: who }) },
   { weight: 5, arbitrary: fc.record({ type: fc.constant("wait" as const), ms: fc.integer({ min: 0, max: 100_000 }) }) },
@@ -165,15 +169,27 @@ describe("random games", () => {
             }
             if (!s) return;
             switch (a.type) {
-              case "start": return rooms.start(code, s.playerId);
-              case "signal": return rooms.sendSignal(code, s.playerId, a.raw);
-              case "jam": return rooms.jam(code, s.playerId, a.raw);
-              case "guess": vi.advanceTimersByTime(500); return rooms.guess(code, s.playerId, a.text);
-              case "vote": return rooms.vote(code, s.playerId, sessions.get(a.target)?.playerId ?? "nobody");
-              case "disconnect": return rooms.disconnect(code, s.playerId);
-              case "rejoin": return rooms.rejoin(s);
-              case "leave": rooms.leave(code, s.playerId); sessions.delete(a.who); return;
-              case "lobby": return rooms.backToLobby(code, s.playerId);
+              case "start":
+                return rooms.start(code, s.playerId);
+              case "signal":
+                return rooms.sendSignal(code, s.playerId, a.raw);
+              case "jam":
+                return rooms.jam(code, s.playerId, a.raw);
+              case "guess":
+                vi.advanceTimersByTime(500);
+                return rooms.guess(code, s.playerId, a.text);
+              case "vote":
+                return rooms.vote(code, s.playerId, sessions.get(a.target)?.playerId ?? "nobody");
+              case "disconnect":
+                return rooms.disconnect(code, s.playerId);
+              case "rejoin":
+                return rooms.rejoin(s);
+              case "leave":
+                rooms.leave(code, s.playerId);
+                sessions.delete(a.who);
+                return;
+              case "lobby":
+                return rooms.backToLobby(code, s.playerId);
             }
           });
           if (rooms.roomCount > 0) checkInvariants(rooms, code, ids);

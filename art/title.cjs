@@ -3,7 +3,8 @@
 const path = require("path");
 const P = require(process.env.CODIXEL || path.join(process.env.HOME, ".claude/skills/codixel/core/pixel.js"));
 
-const T = 24, DELAY = 100;
+const T = 24,
+  DELAY = 100;
 const OUT = path.join(__dirname, "preview");
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
 
@@ -22,13 +23,18 @@ const GLYPHS = {
 // Sunset fill: gold at the top to coral-rose at the bottom (hue-shifted ramp).
 const FILL = P.hueRamp(5, { hue: 22, shift: 38, sat: 0.9, satDrop: 0.2, light: [0.5, 0.84] });
 const MINT = P.hueRamp(5, { hue: 162, shift: 20, sat: 0.8, satDrop: 0.2, light: [0.42, 0.82] });
-const OUTLINE_LIT = hex("#5a2a5c"), OUTLINE = hex("#1a0f28"), SHADOW = hex("#120a1e");
-const STEEL = FILL[1], STEEL_LIT = FILL[3];
+const OUTLINE_LIT = hex("#5a2a5c"),
+  OUTLINE = hex("#1a0f28"),
+  SHADOW = hex("#120a1e");
+const STEEL = FILL[1],
+  STEEL_LIT = FILL[3];
 const BEACON = ["#7a1e2e", "#ff5a4e", "#ffd0b8"].map((c) => P.col(hex(c)));
 const SIGNAL = hex("#5cf2c8");
 
 const TOP = 17; // letter top row (room above for the tower and its signal arcs)
-const TOWER_X = 4, TOWER_BASE = TOP + 8, TOWER_TOP = TOP - 9;
+const TOWER_X = 4,
+  TOWER_BASE = TOP + 8,
+  TOWER_TOP = TOP - 9;
 
 /** Lay out a word; returns [{ ch, x }] and the end x. */
 function layout(word, x) {
@@ -42,10 +48,12 @@ function layout(word, x) {
 
 const signal = layout("SIGNAL", 12);
 const lost = layout("LOST", signal.end + 5);
-const W = lost.end + 4, H = TOP + 9 + 3;
+const W = lost.end + 4,
+  H = TOP + 9 + 3;
 
 function drawGlyph(b, ch, x0, y0, ramp, opt = {}) {
-  const rows = GLYPHS[ch], pal = ramp.map(P.col);
+  const rows = GLYPHS[ch],
+    pal = ramp.map(P.col);
   rows.forEach((row, y) => {
     if (opt.scanlines && y % 2 === 1) return;
     const shift = opt.slice ? (y < 4 ? opt.slice[0] : opt.slice[1]) : 0;
@@ -96,24 +104,38 @@ function frame(t) {
   // Crisp edge: rim light from the top right, then a two-tone outline and a drop shadow.
   let out = P.selout(P.rimLight(b, FILL, { dir: [1, -1] }), OUTLINE_LIT, OUTLINE, { dir: [1, -1] });
   const final = new P.Buf(out.w, out.h + 1);
-  for (let y = 0; y < out.h; y++) for (let x = 0; x < out.w; x++) if (out.px[y * out.w + x] >>> 24) final.pset(x, y + 1, P.col(SHADOW));
+  for (let y = 0; y < out.h; y++)
+    for (let x = 0; x < out.w; x++) if (out.px[y * out.w + x] >>> 24) final.pset(x, y + 1, P.col(SHADOW));
   final.sprite(out, 0, 0);
 
   // The tower goes on after the outline so its lattice stays open; shift by the outline's 1px.
   const tower = new P.Buf(W, H);
   drawTower(tower);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const c = tower.px[y * W + x];
-    if (c >>> 24) { final.pset(x + 1, y + 2, P.col(SHADOW)); final.pset(x + 1, y + 1, c); }
-  }
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const c = tower.px[y * W + x];
+      if (c >>> 24) {
+        final.pset(x + 1, y + 2, P.col(SHADOW));
+        final.pset(x + 1, y + 1, c);
+      }
+    }
 
   // Beacon and signal arcs (after the outline: they are light, not solid).
-  const bx = TOWER_X + 1, by = TOWER_TOP + 1;
+  const bx = TOWER_X + 1,
+    by = TOWER_TOP + 1;
   const on = t % 12 < 4;
   final.pset(bx, by, on ? BEACON[2] : BEACON[0]);
-  if (on) for (const [dx, dy] of [[1, 0], [-1, 0], [0, -1]]) P.blend(final, bx + dx, by + dy, hex("#ff5a4e"), 0.6);
+  if (on)
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, -1],
+    ])
+      P.blend(final, bx + dx, by + dy, hex("#ff5a4e"), 0.6);
   for (let i = 0; i < 2; i++) {
-    const u = ((t / 12) + i / 2) % 1, r = 4 + u * 6, a = 1 - u;
+    const u = (t / 12 + i / 2) % 1,
+      r = 4 + u * 6,
+      a = 1 - u;
     for (let y = by - 11; y <= by; y++)
       for (let x = bx - 11; x <= bx + 11; x++) {
         const d = Math.hypot(x - bx, y - by);
@@ -140,7 +162,13 @@ if (require.main === module) {
     s.sprite(frames[t], 4, 3);
     return s;
   };
-  fs.writeFileSync(path.join(OUT, "title.gif"), P.gif(Array.from({ length: T }, (_, t) => onScene(t)), { delay: DELAY, scale: 5 }));
+  fs.writeFileSync(
+    path.join(OUT, "title.gif"),
+    P.gif(
+      Array.from({ length: T }, (_, t) => onScene(t)),
+      { delay: DELAY, scale: 5 },
+    ),
+  );
   const items = [
     { buf: frames[0], label: "F0", scale: 5 },
     { buf: onScene(0), label: "ON SCENE 1X", scale: 1 },

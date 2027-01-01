@@ -18,7 +18,10 @@ export function clientHandler() {
       etag: true,
       gzip: true,
       setHeaders(res, pathname) {
-        res.setHeader("Cache-Control", pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+        res.setHeader(
+          "Cache-Control",
+          pathname.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+        );
       },
     }),
   };

@@ -89,9 +89,7 @@ export function App() {
       <main className="app">
         <header className="brand">
           <TitleArt />
-          <span className={`status ${connected ? "on" : "off"}`}>
-            {connected ? "connected" : "reconnecting…"}
-          </span>
+          <span className={`status ${connected ? "on" : "off"}`}>{connected ? "connected" : "reconnecting…"}</span>
         </header>
         {screen}
       </main>

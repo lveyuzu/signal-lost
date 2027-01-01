@@ -58,7 +58,8 @@ export function Round({ room, me, onLeave }: Props) {
         ))}
       </div>
 
-      {!revealing && (isTransmitter ? <Composer signalsLeft={round.signalsLeft} /> : <GuessBox round={round} me={me} />)}
+      {!revealing &&
+        (isTransmitter ? <Composer signalsLeft={round.signalsLeft} /> : <GuessBox round={round} me={me} />)}
       {!revealing && isJammer && !isTransmitter && <JamPanel canJam={!!round.canJam} />}
 
       <GuessFeed round={round} nameOf={nameOf} me={me} />
@@ -68,9 +69,7 @@ export function Round({ room, me, onLeave }: Props) {
         players={room.players}
         me={me}
         gains={revealing ? round.points : undefined}
-        highlight={(p) =>
-          p.id === round.transmitterId ? "📡" : round.solvedBy.includes(p.id) ? "✓ solved" : null
-        }
+        highlight={(p) => (p.id === round.transmitterId ? "📡" : round.solvedBy.includes(p.id) ? "✓ solved" : null)}
       />
 
       <button className="link" onClick={onLeave}>
@@ -145,9 +144,7 @@ function Reveal({ round, nameOf }: { round: RoundView; nameOf: (id: string) => s
       <span className="label">The word was</span>
       <span className="word">{round.word}</span>
       <span className="muted small">
-        {solvers.length === 0
-          ? "Nobody got it. The signal was lost…"
-          : `Solved by ${solvers.join(", ")}`}
+        {solvers.length === 0 ? "Nobody got it. The signal was lost…" : `Solved by ${solvers.join(", ")}`}
       </span>
     </div>
   );

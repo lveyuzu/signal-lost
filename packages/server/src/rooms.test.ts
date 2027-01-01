@@ -96,7 +96,13 @@ describe("seats and lobby", () => {
 describe("rounds", () => {
   const words = [{ word: "penguin", category: "Animal" }];
   // The last player to join is always the jammer, so tests are predictable.
-  const opts = { roundMs: 90_000, revealMs: 8_000, voteMs: 30_000, words, pickJammer: (ids: string[]) => ids[ids.length - 1]! };
+  const opts = {
+    roundMs: 90_000,
+    revealMs: 8_000,
+    voteMs: 30_000,
+    words,
+    pickJammer: (ids: string[]) => ids[ids.length - 1]!,
+  };
 
   function started(names = ["Ada", "Bob", "Cy"]) {
     const r = roomWith(names, opts);
@@ -199,7 +205,13 @@ describe("rounds", () => {
 
 describe("the jammer", () => {
   const words = [{ word: "penguin", category: "Animal" }];
-  const opts = { roundMs: 90_000, revealMs: 8_000, voteMs: 30_000, words, pickJammer: (ids: string[]) => ids[ids.length - 1]! };
+  const opts = {
+    roundMs: 90_000,
+    revealMs: 8_000,
+    voteMs: 30_000,
+    words,
+    pickJammer: (ids: string[]) => ids[ids.length - 1]!,
+  };
   const emoji = { kind: "emoji", emoji: "🔥" } as const;
 
   function game(names = ["Ada", "Bob", "Cy", "Di"]) {

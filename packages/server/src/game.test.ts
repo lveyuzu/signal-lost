@@ -22,9 +22,21 @@ describe("parseSignal", () => {
     expect(parseSignal({ kind: "emoji", emoji: "🔥" })).toEqual({ kind: "emoji", emoji: "🔥" });
     expect(parseSignal({ kind: "color", color: "#3b82f6" })).toEqual({ kind: "color", color: "#3b82f6" });
     expect(parseSignal({ kind: "number", value: 42 })).toEqual({ kind: "number", value: 42 });
-    expect(parseSignal({ kind: "line", points: [[0, 0], [0.12345, 1]], extra: 1 })).toEqual({
+    expect(
+      parseSignal({
+        kind: "line",
+        points: [
+          [0, 0],
+          [0.12345, 1],
+        ],
+        extra: 1,
+      }),
+    ).toEqual({
       kind: "line",
-      points: [[0, 0], [0.123, 1]],
+      points: [
+        [0, 0],
+        [0.123, 1],
+      ],
     });
   });
 
@@ -34,7 +46,15 @@ describe("parseSignal", () => {
     expect(() => parseSignal({ kind: "number", value: 1.5 })).toThrow(/whole/);
     expect(() => parseSignal({ kind: "number", value: 1000 })).toThrow(/whole/);
     expect(() => parseSignal({ kind: "line", points: [[0, 0]] })).toThrow(/Draw/);
-    expect(() => parseSignal({ kind: "line", points: [[0, 0], [2, 0]] })).toThrow(/broken/);
+    expect(() =>
+      parseSignal({
+        kind: "line",
+        points: [
+          [0, 0],
+          [2, 0],
+        ],
+      }),
+    ).toThrow(/broken/);
     expect(() => parseSignal({ kind: "text", text: "penguin" })).toThrow(/Unknown/);
     expect(() => parseSignal(null)).toThrow();
   });

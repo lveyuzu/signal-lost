@@ -471,7 +471,8 @@ export class RoomManager {
           0,
           SIGNALS_PER_ROUND - (viewerId === round.transmitterId ? realSignals(round) : round.signals.length),
         ),
-        canJam: isJammer && room.phase === "round" && viewerId !== round.transmitterId && !round.jammed ? true : undefined,
+        canJam:
+          isJammer && room.phase === "round" && viewerId !== round.transmitterId && !round.jammed ? true : undefined,
         guesses: round.guesses.slice(-GUESS_FEED_LIMIT).map((g) => ({
           playerId: g.playerId,
           correct: g.correct,
@@ -484,7 +485,11 @@ export class RoomManager {
       role: isJammer ? "jammer" : undefined,
       vote:
         game && room.phase === "vote"
-          ? { endsAt: game.voteEndsAt, voted: [...game.votes.keys()], mine: viewerId ? game.votes.get(viewerId) : undefined }
+          ? {
+              endsAt: game.voteEndsAt,
+              voted: [...game.votes.keys()],
+              mine: viewerId ? game.votes.get(viewerId) : undefined,
+            }
           : undefined,
       outcome: room.phase === "results" ? game?.outcome : undefined,
     };

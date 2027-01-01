@@ -2,7 +2,6 @@
 
 A browser party game for 3–8 players. One player gets a secret word and has to get the team to guess it using only **signals**: an emoji, a color, a drawn line or a single number. But one player might secretly be the **jammer**, sending signals that lead everyone astray.
 
-
 ![Signal Lost: the home screen over the pixel-art dusk scene](docs/screenshot.png)
 
 ![A game in progress: the transmitter's view, the secret jammer's view, the reveal of a fake signal, and the final results](docs/gameplay.png)
@@ -30,13 +29,13 @@ A browser party game for 3–8 players. One player gets a secret word and has to
 
 ## Tech
 
-| Part | Stack |
-| --- | --- |
-| Client | React, Vite, TypeScript |
-| Server | Node.js, Socket.IO, TypeScript |
-| Shared | One package of event and state types used by both sides |
-| Art | Pixel art generated in code (codixel), played on a canvas |
-| Tooling | npm workspaces, Vitest, GitHub Actions |
+| Part    | Stack                                                     |
+| ------- | --------------------------------------------------------- |
+| Client  | React, Vite, TypeScript                                   |
+| Server  | Node.js, Socket.IO, TypeScript                            |
+| Shared  | One package of event and state types used by both sides   |
+| Art     | Pixel art generated in code (codixel), played on a canvas |
+| Tooling | npm workspaces, Vitest, GitHub Actions                    |
 
 ```
 packages/
@@ -68,12 +67,12 @@ npm run dev
 
 Open http://localhost:5173. To play alone, open a few tabs: each tab is a separate player.
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Server (port 3001) and client (port 5173) with hot reload |
-| `npm test` | Unit tests |
-| `npm run typecheck` | Type-check every package |
-| `npm run build` | Production build of the client |
+| Command             | What it does                                              |
+| ------------------- | --------------------------------------------------------- |
+| `npm run dev`       | Server (port 3001) and client (port 5173) with hot reload |
+| `npm test`          | Unit tests                                                |
+| `npm run typecheck` | Type-check every package                                  |
+| `npm run build`     | Production build of the client                            |
 
 ## Roadmap
 

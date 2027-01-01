@@ -26,11 +26,7 @@ export function Results({ room, me, onLeave }: Props) {
       <div className="secret reveal">
         <span className="label">Transmission over</span>
         <span className="word headline">
-          {winners.length === 0
-            ? "No winner"
-            : winners.length === 1
-              ? `${winners[0]!.name} wins!`
-              : "It's a tie!"}
+          {winners.length === 0 ? "No winner" : winners.length === 1 ? `${winners[0]!.name} wins!` : "It's a tie!"}
         </span>
       </div>
 

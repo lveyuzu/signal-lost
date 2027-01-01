@@ -11,13 +11,27 @@ const BIRD_FRAMES = [
   [".....", "XX.XX", "..X.."],
 ];
 const BIRD_COLOR = "#2a1634";
-const FLOCK = [[0, 0], [6, 3], [6, -3], [12, 6], [13, -5]] as const;
+const FLOCK = [
+  [0, 0],
+  [6, 3],
+  [6, -3],
+  [12, 6],
+  [13, -5],
+] as const;
 const BIRD_SPEED = 12; // px per second: a real bird's pace at this scene's scale
 
 const STAR_MS = 500;
 
-interface Flock { start: number; y: number; dir: 1 | -1 }
-interface Star { start: number; x: number; y: number }
+interface Flock {
+  start: number;
+  y: number;
+  dir: 1 | -1;
+}
+interface Star {
+  start: number;
+  x: number;
+  y: number;
+}
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -27,7 +41,10 @@ export class SkyLife {
   private nextFlock: number;
   private nextStar: number;
 
-  constructor(private width: number, now: number) {
+  constructor(
+    private width: number,
+    now: number,
+  ) {
     this.nextFlock = now + rand(3_000, 12_000);
     this.nextStar = now + rand(8_000, 20_000);
   }
@@ -70,10 +87,12 @@ export class SkyLife {
   }
 
   private drawFlock(ctx: Ctx, now: number, f: Flock): void {
-    const s = (now - f.start) / 1000, x0 = this.flockX(now, f);
+    const s = (now - f.start) / 1000,
+      x0 = this.flockX(now, f);
     ctx.fillStyle = BIRD_COLOR;
     FLOCK.forEach(([dx, dy], i) => {
-      const x = Math.round(x0 - f.dir * dx), y = Math.round(f.y + dy + Math.sin(s * 3 + i) * 0.8);
+      const x = Math.round(x0 - f.dir * dx),
+        y = Math.round(f.y + dy + Math.sin(s * 3 + i) * 0.8);
       const frame = BIRD_FRAMES[Math.floor(s * 7 + i * 1.3) % 4]!;
       frame.forEach((row, ry) => {
         for (let rx = 0; rx < row.length; rx++) if (row[rx] === "X") ctx.fillRect(x + rx - 2, y + ry - 1, 1, 1);
@@ -82,7 +101,9 @@ export class SkyLife {
   }
 
   private drawStar(ctx: Ctx, t: number, s: Star): void {
-    const hx = s.x - t * 46, hy = s.y + t * 18, len = 10;
+    const hx = s.x - t * 46,
+      hy = s.y + t * 18,
+      len = 10;
     for (let k = 0; k < len; k++) {
       ctx.globalAlpha = (1 - k / len) * (1 - t * 0.6);
       ctx.fillStyle = "#fff4dc";

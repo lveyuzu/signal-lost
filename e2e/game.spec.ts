@@ -62,7 +62,8 @@ test("four players play a whole game, jammer and vote included", async ({ browse
       await g.page.getByRole("button", { name: "Guess" }).click();
     }
     for (const p of players) await expect(p.page.locator(".secret.reveal .word")).toHaveText(word);
-    if (jammer !== transmitter) for (const p of players) await expect(p.page.locator(".signal-feed .jammed")).toHaveCount(1);
+    if (jammer !== transmitter)
+      for (const p of players) await expect(p.page.locator(".signal-feed .jammed")).toHaveCount(1);
   }
 
   // The vote: everyone picks the jammer, and the jammer picks someone else to blend in.
