@@ -95,7 +95,8 @@ describe("seats and lobby", () => {
 
 describe("rounds", () => {
   const words = [{ word: "penguin", category: "Animal" }];
-  const opts = { roundMs: 90_000, revealMs: 8_000, words };
+  // The last player to join is always the jammer, so tests are predictable.
+  const opts = { roundMs: 90_000, revealMs: 8_000, voteMs: 30_000, words, pickJammer: (ids: string[]) => ids[ids.length - 1]! };
 
   function started(names = ["Ada", "Bob", "Cy"]) {
     const r = roomWith(names, opts);
@@ -150,7 +151,7 @@ describe("rounds", () => {
     expect(() => rooms.guess(code, ids[1]!, "b")).toThrow(/Slow down/);
   });
 
-  it("runs every player's turn on timers, then shows results and can go back to the lobby", () => {
+  it("runs every player's turn on timers, then a vote, then results, and can go back to the lobby", () => {
     const changes: string[] = [];
     const r = roomWith(["Ada", "Bob", "Cy"], { ...opts, onRoomChanged: (c) => changes.push(c) });
     const { rooms, code, ids } = r;
@@ -167,6 +168,8 @@ describe("rounds", () => {
       vi.advanceTimersByTime(8_000);
     }
     expect(transmitters).toEqual(ids);
+    expect(rooms.view(code, null).phase).toBe("vote");
+    vi.advanceTimersByTime(30_000);
     expect(rooms.view(code, null).phase).toBe("results");
     expect(changes.length).toBeGreaterThan(6);
 
@@ -191,5 +194,114 @@ describe("rounds", () => {
     rooms.leave(code, ids[1]!);
     rooms.leave(code, ids[2]!);
     expect(rooms.view(code, null).phase).toBe("results");
+  });
+});
+
+describe("the jammer", () => {
+  const words = [{ word: "penguin", category: "Animal" }];
+  const opts = { roundMs: 90_000, revealMs: 8_000, voteMs: 30_000, words, pickJammer: (ids: string[]) => ids[ids.length - 1]! };
+  const emoji = { kind: "emoji", emoji: "🔥" } as const;
+
+  function game(names = ["Ada", "Bob", "Cy", "Di"]) {
+    const r = roomWith(names, opts);
+    r.rooms.start(r.code, r.ids[0]!);
+    const jammer = r.ids[r.ids.length - 1]!;
+    return { ...r, jammer };
+  }
+
+  /** Play through every round with nobody solving anything. */
+  function skipToVote(rooms: RoomManager, code: string, rounds: number) {
+    for (let i = 0; i < rounds; i++) vi.advanceTimersByTime(98_000);
+    expect(rooms.view(code, null).phase).toBe("vote");
+  }
+
+  it("is told only to the jammer", () => {
+    const { rooms, code, ids, jammer } = game();
+    expect(rooms.view(code, jammer).role).toBe("jammer");
+    for (const id of ids.slice(0, -1)) expect(rooms.view(code, id).role).toBeUndefined();
+    expect(rooms.view(code, jammer).round!.canJam).toBe(true);
+    expect(rooms.view(code, ids[1]!).round!.canJam).toBeUndefined();
+  });
+
+  it("can slip in one fake signal per round that only the transmitter can spot", () => {
+    const { rooms, code, ids, jammer } = game();
+    rooms.sendSignal(code, ids[0]!, emoji);
+    expect(() => rooms.jam(code, ids[1]!, emoji)).toThrow(/Only the jammer/);
+    rooms.jam(code, jammer, { kind: "number", value: 7 });
+    expect(() => rooms.jam(code, jammer, emoji)).toThrow(/already jammed/);
+
+    const guesser = rooms.view(code, ids[1]!).round!;
+    expect(guesser.signals).toEqual([{ signal: emoji }, { signal: { kind: "number", value: 7 } }]);
+    expect(guesser.signalsLeft).toBe(3); // the fake one looks used too
+
+    const tx = rooms.view(code, ids[0]!).round!;
+    expect(tx.signals.map((s) => s.jammed)).toEqual([false, true]);
+    expect(tx.signalsLeft).toBe(4); // but the transmitter keeps all their own
+
+    vi.advanceTimersByTime(90_000);
+    expect(rooms.view(code, ids[1]!).round!.signals.map((s) => s.jammed)).toEqual([false, true]);
+  });
+
+  it("can't jam their own transmission", () => {
+    const { rooms, code, jammer } = game(["Ada", "Bob", "Cy"]);
+    vi.advanceTimersByTime(98_000 * 2); // jammer (Cy) transmits in round 3
+    expect(rooms.view(code, null).round!.transmitterId).toBe(jammer);
+    expect(() => rooms.jam(code, jammer, emoji)).toThrow(/own transmission/);
+  });
+
+  it("scores a point for every guesser who misses a jammed word", () => {
+    const { rooms, code, ids, jammer } = game();
+    rooms.jam(code, jammer, emoji);
+    rooms.guess(code, ids[1]!, "penguin"); // Bob solves, Cy misses
+    vi.advanceTimersByTime(90_000);
+    expect(rooms.view(code, null).round!.points[jammer]).toBe(1);
+  });
+
+  it("gets away on a tied vote, and players can't vote for themselves", () => {
+    const { rooms, code, ids, jammer } = game();
+    skipToVote(rooms, code, 4);
+    expect(() => rooms.vote(code, ids[0]!, ids[0]!)).toThrow(/yourself/);
+    rooms.vote(code, ids[0]!, jammer);
+    rooms.vote(code, ids[1]!, jammer);
+    expect(rooms.view(code, ids[0]!).vote).toMatchObject({ voted: [ids[0], ids[1]], mine: jammer });
+    rooms.vote(code, ids[2]!, ids[1]!);
+    rooms.vote(code, jammer, ids[1]!); // the jammer votes too, to blend in: 2 for them, 2 for Bob
+    const v = rooms.view(code, null);
+    expect(v.phase).toBe("results");
+    // A tie lets the jammer get away.
+    expect(v.outcome).toMatchObject({ jammerId: jammer, caught: false, points: { [jammer]: 5 } });
+  });
+
+  it("awards catch points when the vote is clear", () => {
+    const { rooms, code, ids, jammer } = game();
+    skipToVote(rooms, code, 4);
+    rooms.vote(code, ids[0]!, jammer);
+    rooms.vote(code, ids[1]!, jammer);
+    rooms.vote(code, ids[2]!, jammer);
+    rooms.vote(code, jammer, ids[0]!);
+    const v = rooms.view(code, null);
+    expect(v.outcome).toEqual({
+      jammerId: jammer,
+      caught: true,
+      tally: { [jammer]: 3, [ids[0]!]: 1 },
+      points: { [ids[0]!]: 3, [ids[1]!]: 3, [ids[2]!]: 3 },
+    });
+    expect(v.players.find((p) => p.id === ids[0])!.score).toBe(3);
+  });
+
+  it("gets away if the vote times out with nobody voting", () => {
+    const { rooms, code, jammer } = game();
+    skipToVote(rooms, code, 4);
+    vi.advanceTimersByTime(30_000);
+    expect(rooms.view(code, null).outcome).toMatchObject({ caught: false, points: { [jammer]: 5 } });
+  });
+
+  it("ends the game with no winner of the vote if the jammer leaves during it", () => {
+    const { rooms, code, jammer } = game();
+    skipToVote(rooms, code, 4);
+    rooms.leave(code, jammer);
+    const v = rooms.view(code, null);
+    expect(v.phase).toBe("results");
+    expect(v.outcome).toEqual({ caught: false, tally: {}, points: {} });
   });
 });

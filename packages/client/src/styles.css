@@ -223,6 +223,21 @@ button.link:hover:not(:disabled) { background: none; color: var(--text); }
 .who strong { color: var(--text); }
 
 .signal-feed { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 18px; }
+.jammed { position: relative; }
+.jammed .signal { border: 2px dashed var(--warn); opacity: 0.75; }
+.jammed-badge {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warn);
+  color: #2a0d14;
+}
 .signal {
   aspect-ratio: 1;
   border-radius: 12px;

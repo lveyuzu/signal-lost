@@ -1,7 +1,24 @@
 import type { Signal } from "@signal-lost/shared";
 
-export function SignalTile({ signal, size = "md" }: { signal: Signal; size?: "md" | "lg" }) {
-  const cls = `signal ${size}`;
+interface Props {
+  signal: Signal;
+  size?: "md" | "lg";
+  /** Marks a fake signal from the jammer (only known to the transmitter, or after the reveal). */
+  jammed?: boolean;
+}
+
+export function SignalTile({ signal, size = "md", jammed }: Props) {
+  const tile = <Tile signal={signal} cls={`signal ${size}`} />;
+  if (!jammed) return tile;
+  return (
+    <div className="jammed" title="Fake signal from the jammer">
+      {tile}
+      <span className="jammed-badge">⚡ fake</span>
+    </div>
+  );
+}
+
+function Tile({ signal, cls }: { signal: Signal; cls: string }) {
   switch (signal.kind) {
     case "emoji":
       return <div className={`${cls} emoji`}>{signal.emoji}</div>;

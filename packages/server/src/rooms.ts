@@ -1,5 +1,8 @@
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import {
+  CATCH_POINTS,
+  ESCAPE_POINTS,
+  JAM_POINTS_PER_MISS,
   MAX_GUESS_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
@@ -9,8 +12,10 @@ import {
   ROUND_MS,
   SIGNALS_PER_ROUND,
   TRANSMITTER_POINTS_PER_SOLVE,
+  VOTE_MS,
   normalizeRoomCode,
   type GuessEntry,
+  type Outcome,
   type Phase,
   type RoomView,
   type Session,
@@ -38,7 +43,9 @@ interface Round {
   number: number;
   transmitterId: string;
   card: WordCard;
-  signals: Signal[];
+  signals: { signal: Signal; jammed: boolean }[];
+  /** Whether the jammer has used their fake signal this round. */
+  jammed: boolean;
   guesses: GuessEntry[];
   solvedBy: string[];
   points: Record<string, number>;
@@ -53,6 +60,11 @@ interface Game {
   scores: Map<string, number>;
   usedWords: Set<string>;
   round?: Round;
+  /** The secret jammer, picked when the game starts. */
+  jammerId: string;
+  votes: Map<string, string>;
+  voteEndsAt: number;
+  outcome?: Outcome;
 }
 
 interface Room {
@@ -75,7 +87,10 @@ export interface RoomManagerOptions {
   emptyRoomTtlMs?: number;
   roundMs?: number;
   revealMs?: number;
+  voteMs?: number;
   words?: WordCard[];
+  /** Picks the jammer from the players' ids; random by default. */
+  pickJammer?: (ids: string[]) => string;
   /** Called after any change players should see, including timer-driven ones. */
   onRoomChanged?: (code: string) => void;
   onRoomDeleted?: (code: string) => void;
@@ -86,7 +101,9 @@ export class RoomManager {
   private readonly emptyRoomTtlMs: number;
   private readonly roundMs: number;
   private readonly revealMs: number;
+  private readonly voteMs: number;
   private readonly words: WordCard[];
+  private readonly pickJammer: (ids: string[]) => string;
   private readonly onRoomChanged?: (code: string) => void;
   private readonly onRoomDeleted?: (code: string) => void;
 
@@ -94,7 +111,9 @@ export class RoomManager {
     this.emptyRoomTtlMs = options.emptyRoomTtlMs ?? 60_000;
     this.roundMs = options.roundMs ?? ROUND_MS;
     this.revealMs = options.revealMs ?? REVEAL_MS;
+    this.voteMs = options.voteMs ?? VOTE_MS;
     this.words = options.words ?? WORDS;
+    this.pickJammer = options.pickJammer ?? ((ids) => ids[randomInt(ids.length)]!);
     this.onRoomChanged = options.onRoomChanged;
     this.onRoomDeleted = options.onRoomDeleted;
   }
@@ -162,6 +181,7 @@ export class RoomManager {
     if (room.hostId === playerId) this.passHost(room);
     if (room.players.every((p) => !p.connected)) this.scheduleCleanup(room);
     this.endRoundIfDone(room);
+    this.endVoteIfDone(room);
     this.changed(room);
   }
 
@@ -181,8 +201,11 @@ export class RoomManager {
       this.finishGame(room); // Nobody left to play with.
     } else if (room.phase === "round" && room.game?.round?.transmitterId === playerId) {
       this.endRound(room); // The transmitter walked out.
+    } else if (room.phase === "vote" && room.game?.jammerId === playerId) {
+      this.finishGame(room, { caught: false, tally: {}, points: {} }); // The jammer fled.
     } else {
       this.endRoundIfDone(room);
+      this.endVoteIfDone(room);
     }
     this.changed(room);
   }
@@ -197,11 +220,15 @@ export class RoomManager {
     if (connected.length < MIN_PLAYERS) {
       throw new GameError(`You need at least ${MIN_PLAYERS} players to start.`);
     }
+    const order = connected.map((p) => p.id);
     room.game = {
-      order: connected.map((p) => p.id),
+      order,
       turn: 0,
       scores: new Map(room.players.map((p) => [p.id, 0])),
       usedWords: new Set(),
+      jammerId: this.pickJammer(order),
+      votes: new Map(),
+      voteEndsAt: 0,
     };
     this.beginRound(room);
     this.changed(room);
@@ -211,8 +238,32 @@ export class RoomManager {
     const room = this.getRoom(code);
     const round = this.activeRound(room);
     if (round.transmitterId !== playerId) throw new GameError("Only the transmitter sends signals.");
-    if (round.signals.length >= SIGNALS_PER_ROUND) throw new GameError("You're out of signals.");
-    round.signals.push(parseSignal(raw));
+    if (realSignals(round) >= SIGNALS_PER_ROUND) throw new GameError("You're out of signals.");
+    round.signals.push({ signal: parseSignal(raw), jammed: false });
+    this.changed(room);
+  }
+
+  /** The jammer slips one fake signal into someone else's round. */
+  jam(code: string, playerId: string, raw: unknown): void {
+    const room = this.getRoom(code);
+    const round = this.activeRound(room);
+    if (room.game!.jammerId !== playerId) throw new GameError("Only the jammer can do that.");
+    if (round.transmitterId === playerId) throw new GameError("You can't jam your own transmission.");
+    if (round.jammed) throw new GameError("You've already jammed this round.");
+    round.signals.push({ signal: parseSignal(raw), jammed: true });
+    round.jammed = true;
+    this.changed(room);
+  }
+
+  vote(code: string, playerId: string, targetId: unknown): void {
+    const room = this.getRoom(code);
+    const game = room.game;
+    if (room.phase !== "vote" || !game) throw new GameError("There's no vote right now.");
+    if (!room.players.some((p) => p.id === playerId)) throw new GameError("You're not in this room.");
+    if (targetId === playerId) throw new GameError("You can't vote for yourself.");
+    if (!room.players.some((p) => p.id === targetId)) throw new GameError("That player isn't here.");
+    game.votes.set(playerId, targetId as string);
+    this.endVoteIfDone(room);
     this.changed(room);
   }
 
@@ -248,7 +299,7 @@ export class RoomManager {
     if (room.hostId !== playerId) throw new GameError("Only the host can do that.");
     if (room.phase !== "results") throw new GameError("The game isn't over yet.");
     room.phase = "lobby";
-    room.game = undefined;
+    room.game = undefined; // Scores, roles and votes all reset.
     this.changed(room);
   }
 
@@ -260,7 +311,7 @@ export class RoomManager {
     }
     const transmitterId = game.order[game.turn];
     if (!transmitterId) {
-      this.finishGame(room);
+      this.startVote(room);
       return;
     }
     const card = this.pickWord(game.usedWords);
@@ -270,6 +321,7 @@ export class RoomManager {
       transmitterId,
       card,
       signals: [],
+      jammed: false,
       guesses: [],
       solvedBy: [],
       points: {},
@@ -284,6 +336,14 @@ export class RoomManager {
     const round = room.game?.round;
     if (!round || room.phase !== "round") return;
     room.phase = "reveal";
+    // The jammer scores for every guesser who missed a word they jammed.
+    const game = room.game!;
+    if (round.jammed && room.players.some((p) => p.id === game.jammerId)) {
+      const misses = room.players.filter(
+        (p) => p.id !== round.transmitterId && p.id !== game.jammerId && !round.solvedBy.includes(p.id),
+      ).length;
+      if (misses > 0) this.award(room, game.jammerId, misses * JAM_POINTS_PER_MISS);
+    }
     round.endsAt = Date.now() + this.revealMs;
     this.setPhaseTimer(room, this.revealMs, () => {
       room.game!.turn++;
@@ -301,10 +361,59 @@ export class RoomManager {
     if (waiting.length === 0 && round.solvedBy.length > 0) this.endRound(room);
   }
 
-  private finishGame(room: Room): void {
+  private startVote(room: Room): void {
+    const game = room.game!;
+    game.round = undefined;
+    if (!room.players.some((p) => p.id === game.jammerId)) {
+      this.finishGame(room, { caught: false, tally: {}, points: {} }); // The jammer already left.
+      return;
+    }
+    room.phase = "vote";
+    game.votes = new Map();
+    game.voteEndsAt = Date.now() + this.voteMs;
+    this.setPhaseTimer(room, this.voteMs, () => this.tallyVotes(room));
+  }
+
+  /** Close the vote early once every connected player has voted. */
+  private endVoteIfDone(room: Room): void {
+    const game = room.game;
+    if (room.phase !== "vote" || !game) return;
+    const waiting = room.players.filter((p) => p.connected && !game.votes.has(p.id));
+    if (waiting.length === 0 && game.votes.size > 0) this.tallyVotes(room);
+  }
+
+  private tallyVotes(room: Room): void {
+    const game = room.game;
+    if (room.phase !== "vote" || !game) return;
+    const present = new Set(room.players.map((p) => p.id));
+    const tally: Record<string, number> = {};
+    for (const [voter, target] of game.votes) {
+      if (present.has(voter) && present.has(target)) tally[target] = (tally[target] ?? 0) + 1;
+    }
+    const top = Math.max(0, ...Object.values(tally));
+    const leaders = Object.keys(tally).filter((id) => tally[id] === top);
+    // Caught only by a clear plurality: a tie lets the jammer slip away.
+    const caught = top > 0 && leaders.length === 1 && leaders[0] === game.jammerId;
+
+    const points: Record<string, number> = {};
+    if (caught) {
+      for (const [voter, target] of game.votes) {
+        if (target === game.jammerId && present.has(voter)) points[voter] = CATCH_POINTS;
+      }
+    } else {
+      points[game.jammerId] = ESCAPE_POINTS;
+    }
+    for (const [id, pts] of Object.entries(points)) game.scores.set(id, (game.scores.get(id) ?? 0) + pts);
+    this.finishGame(room, { jammerId: game.jammerId, caught, tally, points });
+  }
+
+  private finishGame(room: Room, outcome?: Outcome): void {
     this.clearPhaseTimer(room);
     room.phase = "results";
-    if (room.game) room.game.round = undefined;
+    if (room.game) {
+      room.game.round = undefined;
+      room.game.outcome = outcome;
+    }
   }
 
   private award(room: Room, playerId: string, points: number): void {
@@ -335,6 +444,8 @@ export class RoomManager {
     const game = room.game;
     const round = game?.round;
     const revealed = room.phase === "reveal";
+    const isJammer = !!game && room.phase !== "results" && viewerId === game.jammerId;
+    const seesJams = revealed || (!!round && viewerId === round.transmitterId);
 
     return {
       code: room.code,
@@ -354,8 +465,13 @@ export class RoomManager {
         transmitterId: round.transmitterId,
         category: round.card.category,
         word: revealed || viewerId === round.transmitterId ? round.card.word : undefined,
-        signals: round.signals,
-        signalsLeft: SIGNALS_PER_ROUND - round.signals.length,
+        signals: round.signals.map((s) => (seesJams ? { signal: s.signal, jammed: s.jammed } : { signal: s.signal })),
+        // Others count fake signals as used too, so a jam can't be spotted by the counter.
+        signalsLeft: Math.max(
+          0,
+          SIGNALS_PER_ROUND - (viewerId === round.transmitterId ? realSignals(round) : round.signals.length),
+        ),
+        canJam: isJammer && room.phase === "round" && viewerId !== round.transmitterId && !round.jammed ? true : undefined,
         guesses: round.guesses.slice(-GUESS_FEED_LIMIT).map((g) => ({
           playerId: g.playerId,
           correct: g.correct,
@@ -365,6 +481,12 @@ export class RoomManager {
         points: round.points,
         endsAt: round.endsAt,
       },
+      role: isJammer ? "jammer" : undefined,
+      vote:
+        game && room.phase === "vote"
+          ? { endsAt: game.voteEndsAt, voted: [...game.votes.keys()], mine: viewerId ? game.votes.get(viewerId) : undefined }
+          : undefined,
+      outcome: room.phase === "results" ? game?.outcome : undefined,
     };
   }
 
@@ -432,6 +554,10 @@ export class RoomManager {
       if (!this.rooms.has(code)) return code;
     }
   }
+}
+
+function realSignals(round: Round): number {
+  return round.signals.filter((s) => !s.jammed).length;
 }
 
 function validateName(raw: unknown): string {

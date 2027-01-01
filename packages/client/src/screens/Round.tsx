@@ -43,9 +43,13 @@ export function Round({ room, me, onLeave }: Props) {
         </p>
       )}
 
-      <div className="signal-feed" aria-label="Signals">
+      <div
+        className="signal-feed"
+        aria-label="Signals"
+        style={{ gridTemplateColumns: `repeat(${Math.max(5, round.signals.length + round.signalsLeft)}, 1fr)` }}
+      >
         {round.signals.map((s, i) => (
-          <SignalTile key={i} signal={s} size="lg" />
+          <SignalTile key={i} signal={s.signal} jammed={s.jammed} size="lg" />
         ))}
         {Array.from({ length: round.signalsLeft }, (_, i) => (
           <div key={`empty-${i}`} className="signal lg empty" />

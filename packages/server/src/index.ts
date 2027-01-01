@@ -93,6 +93,8 @@ io.on("connection", (socket) => {
 
   socket.on("startGame", (ack) => reply(ack, asPlayer((c, p) => rooms.start(c, p))));
   socket.on("sendSignal", (signal, ack) => reply(ack, asPlayer((c, p) => rooms.sendSignal(c, p, signal))));
+  socket.on("jam", (signal, ack) => reply(ack, asPlayer((c, p) => rooms.jam(c, p, signal))));
+  socket.on("vote", (target, ack) => reply(ack, asPlayer((c, p) => rooms.vote(c, p, target))));
   socket.on("guess", (text, ack) => reply(ack, asPlayer((c, p) => rooms.guess(c, p, text))));
   socket.on("backToLobby", (ack) => reply(ack, asPlayer((c, p) => rooms.backToLobby(c, p))));
   socket.on("leaveRoom", unseat);
