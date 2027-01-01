@@ -5,6 +5,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // In dev the client talks to the game server through Vite, so no CORS setup is needed.
-    proxy: { "/socket.io": { target: "http://localhost:3001", ws: true } },
+    proxy: { "/socket.io": { target: process.env.SIGNAL_LOST_SERVER ?? "http://localhost:3001", ws: true } },
   },
 });

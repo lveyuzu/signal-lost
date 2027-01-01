@@ -43,7 +43,13 @@ function broadcast(code: string): void {
   }
 }
 
+/** Optional overrides (used by the end-to-end tests to keep games short). */
+const ms = (name: string) => (process.env[name] ? Number(process.env[name]) : undefined);
+
 const rooms = new RoomManager({
+  roundMs: ms("ROUND_MS"),
+  revealMs: ms("REVEAL_MS"),
+  voteMs: ms("VOTE_MS"),
   onRoomChanged: broadcast,
   onRoomDeleted: (code) => console.log(`room ${code} deleted`),
 });
