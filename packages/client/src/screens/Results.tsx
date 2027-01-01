@@ -16,6 +16,9 @@ export function Results({ room, me, onLeave }: Props) {
   const top = ranked[0]?.score ?? 0;
   const winners = ranked.filter((p) => p.score === top && top > 0);
 
+  const outcome = room.outcome;
+  const jammerName = room.players.find((p) => p.id === outcome?.jammerId)?.name;
+
   const again = () => socket.emit("backToLobby", (res) => setError(res.ok ? null : res.error));
 
   return (
@@ -31,6 +34,23 @@ export function Results({ room, me, onLeave }: Props) {
         </span>
       </div>
 
+      {outcome && (
+        <div className={`outcome ${outcome.caught ? "caught" : "escaped"}`}>
+          {!outcome.jammerId || !jammerName ? (
+            <>📡 The jammer fled before the vote.</>
+          ) : outcome.caught ? (
+            <>
+              <strong>{outcome.jammerId === me ? "You were" : `${jammerName} was`} the jammer</strong>, and got caught!
+            </>
+          ) : (
+            <>
+              <strong>{outcome.jammerId === me ? "You were" : `${jammerName} was`} the jammer</strong>, and got away
+              with it! (+{outcome.points[outcome.jammerId]})
+            </>
+          )}
+        </div>
+      )}
+
       <ol className="results">
         {ranked.map((p) => {
           // Players with equal scores share a place.
@@ -41,7 +61,14 @@ export function Results({ room, me, onLeave }: Props) {
               <span className="name">
                 {p.name}
                 {p.id === me && <span className="muted"> (you)</span>}
+                {p.id === outcome?.jammerId && <span className="tag jammer-tag">jammer</span>}
               </span>
+              {outcome?.tally[p.id] ? (
+                <span className="muted small">
+                  {outcome.tally[p.id]} vote{outcome.tally[p.id] === 1 ? "" : "s"}
+                </span>
+              ) : null}
+              {outcome?.points[p.id] ? <span className="gain">+{outcome.points[p.id]}</span> : null}
               <span className="score">{p.score}</span>
             </li>
           );

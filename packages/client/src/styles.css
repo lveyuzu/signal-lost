@@ -428,3 +428,16 @@ button.link:hover:not(:disabled) { background: none; color: var(--text); }
 }
 .vote-list button .name { flex: 1; }
 .vote-list button.picked { border-color: var(--accent); background: #5cf2c814; }
+
+/* ---- Outcome ---- */
+.outcome {
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  text-align: center;
+  line-height: 1.45;
+  animation: pop 0.35s ease-out;
+}
+.outcome.caught { background: #5cf2c81a; color: var(--accent); }
+.outcome.escaped { background: #ff8d8d1c; color: #ffd0d0; }
+.jammer-tag { margin-left: 8px; color: var(--warn); }
