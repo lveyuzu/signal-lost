@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import meta from "../../public/art/title.json";
+import meta from "../art/title.json";
 
 const SCALE = 3;
 

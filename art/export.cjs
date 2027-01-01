@@ -20,8 +20,11 @@ console.log(`background.png: ${sheet.w}x${sheet.h}, ${T} frames, ${sheet.frame.c
 const title = require("./title.cjs");
 const titleSheet = P.pack(title.frames, { cols: title.T });
 P.save(titleSheet, path.join(outDir, "title.png"));
+// Its metadata is imported by the TitleArt component, so it lives in src/, not public/.
+const srcArt = path.join(__dirname, "../packages/client/src/art");
+fs.mkdirSync(srcArt, { recursive: true });
 fs.writeFileSync(
-  path.join(outDir, "title.json"),
+  path.join(srcArt, "title.json"),
   JSON.stringify({ frameWidth: title.W, frameHeight: title.H, frames: title.T, delayMs: title.DELAY }, null, 2) + "\n",
 );
 console.log(`title.png: ${titleSheet.w}x${titleSheet.h}, ${title.T} frames`);
