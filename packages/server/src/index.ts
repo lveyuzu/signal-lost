@@ -11,7 +11,10 @@ import {
   type ServerToClientEvents,
 } from "@signal-lost/shared";
 import type { z } from "zod";
+import { log } from "./log.js";
+import { TokenBucket } from "./rateLimit.js";
 import { GameError, RoomManager } from "./rooms.js";
+import { clientHandler } from "./static.js";
 
 interface SocketData {
   code?: string;
@@ -21,17 +24,34 @@ interface SocketData {
 const PORT = Number(process.env.PORT ?? 3001);
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? "http://localhost:5173";
 
+/** Per-connection limit on socket events: short bursts are fine, sustained spam is dropped. */
+const EVENTS_PER_SECOND = 15;
+const EVENT_BURST = 30;
+/** No legitimate message comes close to this (the biggest is a 256-point drawing). */
+const MAX_MESSAGE_BYTES = 32_000;
+
+const client = clientHandler();
+let shuttingDown = false;
+
 const httpServer = createServer((req, res) => {
   if (req.url === "/health") {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.roomCount }));
+    res.writeHead(shuttingDown ? 503 : 200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: !shuttingDown, rooms: rooms.roomCount, players: io.engine.clientsCount }));
+    return;
+  }
+  if (client) {
+    client.handle(req, res, () => {
+      res.writeHead(404).end();
+    });
     return;
   }
   res.writeHead(404).end();
 });
 
 const io = new Server<ClientToServerEvents, ServerToClientEvents, object, SocketData>(httpServer, {
+  // Only needed when the client is served from a different origin (the Vite dev server).
   cors: { origin: CLIENT_ORIGIN },
+  maxHttpBufferSize: MAX_MESSAGE_BYTES,
 });
 
 const playerChannel = (playerId: string) => `player:${playerId}`;
@@ -51,7 +71,7 @@ const rooms = new RoomManager({
   revealMs: ms("REVEAL_MS"),
   voteMs: ms("VOTE_MS"),
   onRoomChanged: broadcast,
-  onRoomDeleted: (code) => console.log(`room ${code} deleted`),
+  onRoomDeleted: (code) => log.info({ room: code }, "room deleted"),
 });
 
 /** Turn thrown GameErrors into { ok: false } replies; anything else is a bug. */
@@ -60,7 +80,7 @@ function attempt<T extends object>(fn: () => T | void): Result<T> {
     return { ok: true, ...(fn() ?? ({} as T)) };
   } catch (err) {
     if (err instanceof GameError) return { ok: false, error: err.message };
-    console.error(err);
+    log.error({ err }, "unexpected error while handling an event");
     return { ok: false, error: "Something went wrong on the server." };
   }
 }
@@ -77,6 +97,14 @@ function reply(ack: unknown, res: Result<object>): void {
 }
 
 io.on("connection", (socket) => {
+  const bucket = new TokenBucket(EVENTS_PER_SECOND, EVENT_BURST);
+  socket.use((packet, next) => {
+    if (bucket.take()) return next();
+    // Drop the event; if it expects an answer, say why.
+    const ack = packet[packet.length - 1];
+    if (typeof ack === "function") ack({ ok: false, error: "Slow down a little." });
+    log.warn({ socket: socket.id, event: packet[0] }, "rate limited");
+  });
   const unseat = () => {
     const { code, playerId } = socket.data;
     if (!code || !playerId) return;
@@ -101,7 +129,9 @@ io.on("connection", (socket) => {
 
   socket.on("createRoom", (payload, ack) => {
     unseat();
-    reply(ack, attempt(() => seat(rooms.create(check(CreateRoomSchema, payload).name))));
+    const res = attempt(() => seat(rooms.create(check(CreateRoomSchema, payload).name)));
+    if (res.ok) log.info({ room: res.session.code }, "room created");
+    reply(ack, res);
   });
 
   socket.on("joinRoom", (payload, ack) => {
@@ -135,5 +165,23 @@ io.on("connection", (socket) => {
 });
 
 httpServer.listen(PORT, () => {
-  console.log(`Signal Lost server listening on http://localhost:${PORT}`);
+  log.info({ port: PORT, servingClient: client?.dir ?? false }, "Signal Lost server listening");
 });
+
+/** On SIGTERM (a deploy) or Ctrl+C: stop taking new work, let sockets close, then exit. */
+function shutdown(signal: string): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  log.info({ signal }, "shutting down");
+  const force = setTimeout(() => {
+    log.warn("forcing exit after timeout");
+    process.exit(1);
+  }, 10_000);
+  force.unref();
+  io.close(() => {
+    log.info("closed cleanly");
+    process.exit(0);
+  });
+}
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));

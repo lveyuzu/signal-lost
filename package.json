@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "concurrently -n server,client -c magenta,cyan \"npm run dev -w @signal-lost/server\" \"npm run dev -w @signal-lost/client\"",
-    "build": "npm run build -w @signal-lost/client",
+    "build": "npm run build -w @signal-lost/client && npm run build -w @signal-lost/server",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
     "test": "npm run test --workspaces --if-present",
     "start": "npm run start -w @signal-lost/server",
