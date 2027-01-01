@@ -1,0 +1,10 @@
+node_modules
+**/node_modules
+**/dist
+.git
+art/preview
+docs
+e2e
+test-results
+playwright-report
+*.log
