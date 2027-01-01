@@ -4,3 +4,5 @@ dist/
 .env
 .DS_Store
 art/preview/
+test-results/
+playwright-report/
