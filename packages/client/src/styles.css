@@ -442,3 +442,16 @@ button.link:hover:not(:disabled) { background: none; color: var(--text); }
 .outcome.caught { background: #5cf2c81a; color: var(--accent); }
 .outcome.escaped { background: #ff8d8d1c; color: #ffd0d0; }
 .jammer-tag { margin-left: 8px; color: var(--warn); }
+
+/* ---- How to play ---- */
+.how-to {
+  margin: 0 0 18px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: #ffffff06;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.how-to summary { cursor: pointer; padding: 10px 0; font-weight: 700; }
+.how-to ol { margin: 0; padding: 0 0 12px 18px; color: var(--muted); display: grid; gap: 6px; }
+.how-to strong { color: var(--text); }

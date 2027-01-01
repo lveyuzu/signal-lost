@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { MAX_PLAYERS, MIN_PLAYERS, type RoomView } from "@signal-lost/shared";
+import {
+  CATCH_POINTS,
+  ESCAPE_POINTS,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  ROUND_MS,
+  SIGNALS_PER_ROUND,
+  type RoomView,
+} from "@signal-lost/shared";
 import { socket } from "../socket";
 
 interface Props {
@@ -45,6 +53,24 @@ export function Lobby({ room, me, onLeave }: Props) {
           </li>
         ))}
       </ul>
+
+      <details className="how-to" open>
+        <summary>How to play</summary>
+        <ol>
+          <li>
+            Each round one player is the <strong>transmitter</strong>: they see a secret word and get{" "}
+            {SIGNALS_PER_ROUND} signals (an emoji, a color, a number or a drawn line) and {ROUND_MS / 1000} seconds.
+          </li>
+          <li>Everyone else sees the category and races to guess the word. Faster guesses score more.</li>
+          <li>
+            One of you is secretly the <strong>jammer</strong>, who can slip one fake signal into each round.
+          </li>
+          <li>
+            After the last round, vote on who the jammer was: catch them for {CATCH_POINTS} points each, or they
+            get away with {ESCAPE_POINTS}.
+          </li>
+        </ol>
+      </details>
 
       {isHost ? (
         <button className="primary wide" onClick={start} disabled={online < MIN_PLAYERS}>
