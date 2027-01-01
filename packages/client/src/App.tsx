@@ -5,6 +5,7 @@ import { Home } from "./screens/Home";
 import { Lobby } from "./screens/Lobby";
 import { Round } from "./screens/Round";
 import { Results } from "./screens/Results";
+import { Vote } from "./screens/Vote";
 import { syncClock } from "./clock";
 import { Backdrop } from "./components/Backdrop";
 import { TitleArt } from "./components/TitleArt";
@@ -74,6 +75,8 @@ export function App() {
     screen = <Home connected={connected} notice={notice} onResult={enter} />;
   } else if (room.phase === "lobby") {
     screen = <Lobby room={room} me={session.playerId} onLeave={leave} />;
+  } else if (room.phase === "vote") {
+    screen = <Vote room={room} me={session.playerId} onLeave={leave} />;
   } else if (room.phase === "results") {
     screen = <Results room={room} me={session.playerId} onLeave={leave} />;
   } else {

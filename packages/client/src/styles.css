@@ -414,3 +414,17 @@ button.link:hover:not(:disabled) { background: none; color: var(--text); }
 .jam-panel[open] summary { margin-bottom: 4px; }
 .composer.jam .send-row button.primary { background: var(--warn); color: #2a0d14; }
 .jammed-note { text-align: center; color: var(--warn); font-weight: 600; margin: 0 0 16px; }
+
+/* ---- Vote ---- */
+.vote-title { font-size: 1.4rem !important; text-transform: none !important; }
+.vote-list { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.vote-list button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 12px 14px;
+}
+.vote-list button .name { flex: 1; }
+.vote-list button.picked { border-color: var(--accent); background: #5cf2c814; }
